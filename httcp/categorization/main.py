@@ -11,6 +11,25 @@ from httcp.util import get_lep_p4, get_ip_p4
 ak = maybe_import("awkward")
 np = maybe_import("numpy")
 
+
+def tau_id_wp(config_inst, discr, channel):
+    # WP name of *discr* for *channel*, tagger from cfg.x.tau_id_tagger
+    tagger = config_inst.x.tau_id_tagger[discr]
+    return getattr(config_inst.x, tagger)[discr][channel]
+
+
+def tau_id_pass(config_inst, tau, discr, wp):
+    vs = discr[3:]  # 'jet', 'e', 'mu'
+    if config_inst.x.tau_id_tagger[discr] == 'pnet':
+        threshold = config_inst.x.pnet[f'{discr}_wps'][wp]
+        return tau[f'rawPNetVS{vs}'] >= threshold
+    deep_tau = config_inst.x.deep_tau
+    if discr == 'vs_mu':
+        wps = deep_tau.vs_mu_wps
+    else:
+        wps = deep_tau.vs_e_jet_wps
+    return tau[f'idDeepTau2018v2p5VS{vs}'] >= wps[wp]
+
 #
 # categorizer functions used by categories definitions
 #
@@ -96,7 +115,9 @@ def deep_tau_wp(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array
         tau = events[f'hcand_{channel}'].lep1 
         channel_mask = ak.ones_like(events[f'hcand_{channel}'].lep1.rawIdx)
         if channel != 'tautau':
-            channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSjet >= wp_idx_ejet[deep_tau.vs_jet[channel]])
+            sr_wp = tau_id_wp(self.config_inst, 'vs_jet', channel)
+            pass_sr = tau_id_pass(self.config_inst, tau, 'vs_jet', sr_wp)
+            channel_mask = channel_mask & pass_sr
             channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSe   >= wp_idx_ejet[deep_tau.vs_e[channel]])
             channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSmu  >= wp_idx_mu[deep_tau.vs_mu[channel]])
         else:
@@ -108,7 +129,7 @@ def deep_tau_wp(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array
         mask = mask | ak.fill_none(ak.firsts(channel_mask, axis=1),False)
     return events, mask
 
-
+# TODO: Revisit the definition of AR
 @categorizer(uses={'event', 'hcand_*'})
 def deep_tau_inv_wp(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
     channels = self.config_inst.channels.names()
@@ -122,8 +143,11 @@ def deep_tau_inv_wp(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.A
         tau = events[f'hcand_{channel}'].lep1 
         channel_mask = ak.ones_like(events[f'hcand_{channel}'].lep1.rawIdx)
         if channel != 'tautau':
-            channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSjet < wp_idx_ejet[deep_tau.vs_jet[channel]])
-            channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSjet >= wp_idx_ejet['VVVLoose'])
+            sr_wp = tau_id_wp(self.config_inst, 'vs_jet', channel)
+            fail_sr = ~tau_id_pass(self.config_inst, tau, 'vs_jet', sr_wp)
+            pass_loose = tau_id_pass(self.config_inst, tau, 'vs_jet',
+                                     'VVVLoose')
+            channel_mask = channel_mask & fail_sr & pass_loose
             channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSe   >= wp_idx_ejet[deep_tau.vs_e[channel]])
             channel_mask = channel_mask & (tau.idDeepTau2018v2p5VSmu  >= wp_idx_mu[deep_tau.vs_mu[channel]])
         else:

@@ -397,7 +397,7 @@ def tau_weight_setup(
     self.id_vs_e_corrector      = cs1[f"{tagger_name}VSe"]
     self.id_vs_mu_corrector     = cs1[f"{tagger_name}VSmu"]
     if year == 2024:
-        self.id_vs_jet_corrector     = cs2[f"tau_sf_pt-dm_DeepTau2018v2p5VSjet_2023_postBPix"].  #TODO: Update this to the correct 2024 SF when available
+        self.id_vs_jet_corrector     = cs2['TauID_SF']
     else: 
         self.id_vs_jet_corrector     = cs2[f"tau_sf_pt-dm_{tagger_name}VSjet_{year}_{tag}"]
 
@@ -513,9 +513,9 @@ def trigger_weight_mutau(self: Producer, events: ak.Array, **kwargs) -> ak.Array
     
     channel = self.config_inst.channels.names()[0]
     muon = events[f'hcand_{channel}'].lep0 # fake factor method works for nutau/etau channel
-    tau = events[f'hcand_{channel}'].lep1 # fake factor method works for nutau/etau channel
-    tau_vs_jet_wp = self.config_inst.x.deep_tau.vs_jet[channel]
-    
+    #tau = events[f'hcand_{channel}'].lep1 # fake factor method works for nutau/etau channel
+    #tau_vs_jet_wp = self.config_inst.x.deep_tau.vs_jet[channel]
+
     def prepare(var, low, up, absolute=False):
         if absolute: return np.abs(np.clip(flat_np_view(var), low, up))
         else: return np.clip(flat_np_view(var), low, up)
@@ -527,19 +527,21 @@ def trigger_weight_mutau(self: Producer, events: ak.Array, **kwargs) -> ak.Array
         strig_mu_sf = self.strig_mu.evaluate(prepare(muon.eta,low=-2.4,up=2.4,absolute=True),
                                              prepare(muon.pt,low=26,up=np.inf),
                                              mu_syst_name)
-        xtrig_mu_sf = self.xtrig_mu.evaluate(prepare(muon.eta,low=-2.1,up=2.1,absolute=True),
-                                             prepare(muon.pt,low=20,up=np.inf),
-                                             mu_syst_name)
-        xtrig_tau_sf = self.xtrig_tau.evaluate(prepare(tau.pt,low=25,up=np.inf),
-                                               flat_np_view(tau.decayMode), #TODO Replace it to PNet for new scale factors: https://gitlab.cern.ch/dwinterb/HiggsDNA/-/tree/master/higgs_dna/systematics/ditau/JSONs/Tau_Trigger/CP
-                                               channel,
-                                               tau_vs_jet_wp,
-                                               'sf',
-                                               the_shift)
-        sf = np.where(
-            flat_np_view(muon.pt) >=26,
-            strig_mu_sf,
-            xtrig_mu_sf*xtrig_tau_sf)
+        # cross trigger not used (only HLT_IsoMu24, muon pt >= 26)
+        # xtrig_mu_sf = self.xtrig_mu.evaluate(prepare(muon.eta,low=-2.1,up=2.1,absolute=True),
+        #                                      prepare(muon.pt,low=20,up=np.inf),
+        #                                      mu_syst_name)
+        # xtrig_tau_sf = self.xtrig_tau.evaluate(prepare(tau.pt,low=25,up=np.inf),
+        #                                        flat_np_view(tau.decayMode), #TODO Replace it to PNet for new scale factors: https://gitlab.cern.ch/dwinterb/HiggsDNA/-/tree/master/higgs_dna/systematics/ditau/JSONs/Tau_Trigger/CP
+        #                                        channel,
+        #                                        tau_vs_jet_wp,
+        #                                        'sf',
+        #                                        the_shift)
+        # sf = np.where(
+        #     flat_np_view(muon.pt) >=26,
+        #     strig_mu_sf,
+        #     xtrig_mu_sf*xtrig_tau_sf)
+        sf = strig_mu_sf
         events = set_ak_column_f32(events, f"trigger_weight_mutau_{the_shift}",sf) #TODO remve abs when replacuing bugged trigger file
     
     
@@ -572,8 +574,8 @@ def trigger_weight_mutau_setup(
     #mutau_file = correctionlib.CorrectionSet.from_file(bundle.files.cross_mutau_mu_leg.abspath)
     #self.xtrig_mu = mutau_file[self.config_inst.x.muon_sf.xtrig.corrector]
     
-    tau_file  = correctionlib.CorrectionSet.from_file(bundle.files.tau_correction.abspath)
-    self.xtrig_tau = tau_file['tau_trigger']
+    #tau_file  = correctionlib.CorrectionSet.from_file(bundle.files.tau_correction.abspath)
+    #self.xtrig_tau = tau_file['tau_trigger']
 
 @producer(
     uses={

@@ -66,6 +66,13 @@ def tau_energy_scale(self: Calibrator, events: ak.Array, **kwargs) -> ak.Array:
                                                         deep_tau.vs_jet[channel],
                                                         deep_tau.vs_e[channel],
                                                         syst)
+    if self.config_inst.x.year == 2024:
+        # PNet TES: (pt, dm, genmatch, wp, wp_VSe, syst, flag)
+        tes_args = lambda events, mask, deep_tau_obj, syst: (  # noqa: E731
+            pt[mask], dm[mask], match[mask],
+            self.config_inst.x.pnet.vs_jet[channel],
+            deep_tau.vs_e[channel], syst, 'dm',
+        )
     tes_nom[mask] = self.tes_corrector.evaluate(*tes_args(events, mask,deep_tau, syst))
     
     tau_4vec = ak.zip(
@@ -137,7 +144,7 @@ def tau_energy_scale_setup(
     year = self.config_inst.x.year
     tag = self.config_inst.x.long_tag
     if year == 2024:
-        self.tes_corrector = correction_set[f"tau_es_dm_{tagger_name}_2023_postBPix"] #TODO: Update this to the correct 2024 TES when available
+        self.tes_corrector = correction_set['TauEnergy_SF']
     else:
         self.tes_corrector = correction_set[f"tau_es_dm_{tagger_name}_{year}_{tag}"]
 

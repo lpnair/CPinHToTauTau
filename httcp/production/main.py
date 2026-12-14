@@ -159,8 +159,8 @@ def main(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
         print("Producing PU weights...")          
         events = self[pu_weight](events, **kwargs)
         
-        # print("Producing MuTau Trigger SFs weights...")          
-        # events = self[trigger_weight_mutau](events, **kwargs)      
+        print('Producing MuTau Trigger SFs weights...')          
+        events = self[trigger_weight_mutau](events, **kwargs)      
         
         print("Producing Muon weights...")
         events = self[muon_weight](events,do_syst = True, **kwargs)

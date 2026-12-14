@@ -539,6 +539,37 @@ def add_run3(ana: od.Analysis,
                            'Medium' : 3,
                            'Tight'  : 4}
         })
+    # ParticleNet: cuts on raw scores Tau.rawPNetVS*, 2024 TauPOG WPs
+    # https://twiki.cern.ch/twiki/bin/view/CMS/TauIDRecommendationForRun3#Particle_Net_Working_Points  # noqa: E501
+    cfg.x.pnet = DotDict.wrap({
+        'tagger': 'PNet',
+        'vs_e': {'mutau': 'VVLoose',
+                 'etau': 'Tight',
+                 'tautau': 'VVLoose'},
+        'vs_mu': {'mutau': 'Tight',
+                  'etau': 'Tight',
+                  'tautau': 'Tight'},
+        'vs_jet': {'mutau': 'VTight',
+                   'etau': 'VTight',
+                   'tautau': 'VTight'},
+        'vs_jet_wps': {'VVVLoose': 0.094, 'VVLoose': 0.208,
+                       'VLoose': 0.402, 'Loose': 0.691,
+                       'Medium': 0.835, 'Tight': 0.906,
+                       'VTight': 0.949, 'VVTight': 0.974},
+        'vs_e_wps': {'VVVLoose': 0.153, 'VVLoose': 0.387,
+                     'VLoose': 0.727, 'Loose': 0.949,
+                     'Medium': 0.981, 'Tight': 0.991,
+                     'VTight': 0.995, 'VVTight': 0.998},
+        'vs_mu_wps': {'VLoose': 0.332, 'Loose': 0.711,
+                      'Medium': 0.910, 'Tight': 0.956},
+    })
+    # tau ID tagger per discriminator: 'deep_tau' or 'pnet'
+    # (2022/23 keep DeepTau for everything)
+    cfg.x.tau_id_tagger = DotDict.wrap({
+        'vs_jet': 'pnet' if year == 2024 else 'deep_tau',
+        'vs_e': 'deep_tau',
+        'vs_mu': 'deep_tau',
+    })
     cfg.x.btag_working_points = DotDict.wrap(
         {
             2016 : {
@@ -700,9 +731,13 @@ def add_run3(ana: od.Analysis,
         "stitching"                     : f"{corr_dir}stitching_weights.json",
     })
 
-    corrections_dir = "/data/dust/user/sreelatl/Analyses/htt_corrections/"
-    old_corrections_dir = "/data/dust/user/sreelatl/Analyses/htt_corrections/22_23_corrections/"
-    ml_dir_new = "/data/dust/user/sreelatl/Analyses/htt_ML_model/Training/models/mt/"
+    #corrections_dir = "/data/dust/user/sreelatl/Analyses/htt_corrections/"
+    #old_corrections_dir = "/data/dust/user/sreelatl/Analyses/htt_corrections/22_23_corrections/"
+    #ml_dir_new = "/data/dust/user/sreelatl/Analyses/htt_ML_model/Training/models/mt/"
+
+    corrections_dir = "/eos/project/d/desytau/public/lpnair/htt_corrections/"
+    old_corrections_dir = "/eos/project/d/desytau/public/lpnair/htt_corrections/22_23_corrections/"
+    ml_dir_new = "/eos/project/d/desytau/public/lpnair/htt_ML_model/Training/models/mt/"
 
     jsons_2024_nanov15 = DotDict.wrap({
         "lumi": {
@@ -715,9 +750,8 @@ def add_run3(ana: od.Analysis,
         "electron_idiso"                : f"{corrections_dir}POG/EGM/{year}_{pog_tag}/electron.json.gz",
         "electron_trigger"              : f"{corrections_dir}POG/EGM/{year}_{pog_tag}/electronHlt.json.gz",
         "tau_correction"                : f"{corrections_dir}POG/TAU/{year}_{pog_tag}/tau.json.gz",
-        "tes"                           : (f"{old_corrections_dir}fromAliya/measured_by_ic/tes/tau_es_dm_DeepTau2018v2p5_2023_postBPix.json.gz", "v1"),
-        "tau_sf"                        : f"{old_corrections_dir}fromAliya/measured_by_ic/tau_sf/tau_sf_pt-dm_DeepTau2018v2p5VSjet_2023_postBPix.json.gz",
-        "tau_trigger_sf"                : f"{old_corrections_dir}fromAliya/measured_by_ic/tau_trigger_sf/tau_trigger_DeepTau2018v2p5_2023_postBPix.json.gz",
+        "tes"                           : (f"{corrections_dir}Tau_PNet/2024/tau_dm_PNet_2024.json.gz", "v1"),
+        "tau_sf"                        : f"{corrections_dir}Tau_PNet/2024/tau_dm_PNet_2024.json.gz",
         "zpt_weight"                    : f"{corrections_dir}DY_Zpt_recoil/DY_pTll_weights_2024_v5.json.gz",
         "met_recoil"                    : f"{corrections_dir}DY_Zpt_recoil/DY_pTll_recoil_corrections_2024_v5.json.gz",
         "jet_jerc"                      : (f"{corrections_dir}POG/JME/{year}_{pog_tag}/jet_jerc.json.gz", "v2"),
@@ -767,11 +801,12 @@ def add_run3(ana: od.Analysis,
         'iso': {'corrector': f"NUM_TightPFIso_DEN_{cfg.x.muon_id_wp}ID",
                 },
         
-        'trig': {'corrector': f"NUM_IsoMu24_DEN_CutBasedId{cfg.x.muon_id_wp}_and_PFIsoMedium", #TODO Worging points for trig and iso does not match!
+        'trig': {'corrector': f"NUM_IsoMu24_DEN_CutBasedId{cfg.x.muon_id_wp}_and_PFIso{'Tight' if year == 2024 else 'Medium'}", #TODO 2022/23: Working points for trig and iso does not match!
                  },
         
-        'xtrig': {'corrector': f"NUM_IsoMu20_DEN_CutBasedId{cfg.x.muon_id_wp}_and_PFIsoMedium", 
-                  },
+        # cross trigger not used (only HLT_IsoMu24)
+        # 'xtrig': {'corrector': f"NUM_IsoMu20_DEN_CutBasedId{cfg.x.muon_id_wp}_and_PFIsoMedium",
+        #           },
     })
     
     # target file size after MergeReducedEvents in MB
@@ -845,7 +880,7 @@ def add_run3(ana: od.Analysis,
         "muon_weight_nom": get_shifts("mu"),
         #"electron_weight_nom": get_shifts("electron"), 
         "top_pt_weight" : [],       
-        #"trigger_weight_mutau_nom": [],
+        "trigger_weight_mutau_nom": [],
         "stitching_weight": [],
     })
     #for dataset in cfg.datasets:

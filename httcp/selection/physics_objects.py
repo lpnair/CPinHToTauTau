@@ -254,7 +254,7 @@ def electron_selection(
             "idDeepTau2018v2p5VSe", "idDeepTau2018v2p5VSmu", "idDeepTau2018v2p5VSjet",
             "decayMode","decayModePNet", 'ipLengthSig'
         ]
-    },
+    } | {optional(f'Tau.rawPNetVS{vs}') for vs in ['jet', 'e', 'mu']},
     produces={
         f"Tau.{var}" for var in [
             "rawIdx","ip_sig"
